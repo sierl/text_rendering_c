@@ -36,6 +36,10 @@
             .url = "git+https://code.hexops.org/hexops/freetype.git#1d0f0f11162275d67d3db2cb4905ed5c659b8a41",
             .hash = "freetype-0.0.0-Oa073aaddgBS9kbmOT8NQP-kfpHr3YJgIASnj5V9PsZX",
         },
+        .raylib_zig = .{
+            .url = "git+https://github.com/raylib-zig/raylib-zig?ref=devel#97be2c7ae646a2f09856604b138c427c0af1b952",
+            .hash = "raylib_zig-6.0.0-KE8REDJ4BQBu7lKwYNt6R4j5ywPeS37zqW6zrtjCcRwH",
+        },
     },
     .paths = .{
         "build.zig",

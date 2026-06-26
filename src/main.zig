@@ -2,6 +2,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const ft = @import("freetype");
+const rl = @import("raylib");
 
 const Pixel = extern struct {
     r: u8,
@@ -26,13 +27,22 @@ fn write_ppm(framebuffer: []u8, width: usize, height: usize, io: std.Io) !void {
 
     const pixels = std.mem.bytesAsSlice(Pixel, framebuffer);
     for (pixels) |p| {
-        // blend alpha into pixels
+        // blend alpha with background into pixels
         try writer.print("{} {} {}\n", .{ p.r, p.g, p.b });
     }
 }
 
 pub fn main(init: std.process.Init) !void {
     std.debug.print("Start\n", .{});
+
+    const width = 1280;
+    const height = 720;
+
+    const allocator = init.arena.allocator();
+    const framebuffer = try allocator.alloc(Pixel, width * height);
+    defer allocator.free(framebuffer);
+
+    @memset(framebuffer, Pixel{ .r = 0, .g = 0, .b = 0, .a = 255 });
 
     // Initialize library
     var library: ft.FT_Library = undefined;
@@ -68,38 +78,67 @@ pub fn main(init: std.process.Init) !void {
         return error.FreeTypeFailedSetPixelSize;
     }
 
-    // Load glyph
-    const glyph_index = ft.FT_Get_Char_Index(face, 'H');
-    std.debug.print("glyph index = {any}\n", .{glyph_index});
+    var pen_x: isize = 100;
 
-    error_code = ft.FT_Load_Glyph(face, glyph_index, ft.FT_LOAD_DEFAULT);
-    if (error_code != ft.FT_Err_Ok) {
-        std.debug.print("Error({any}): unable to load glyph\n", .{error_code});
-        return error.FreeTypeFailedSetPixelSize;
-    }
+    var utf8_view = try std.unicode.Utf8View.init("Desh");
+    var utf8_iterator = utf8_view.iterator();
+    while (utf8_iterator.nextCodepoint()) |codepoint| {
+        std.debug.print("{u}\n", .{codepoint});
 
-    error_code = ft.FT_Render_Glyph(face.*.glyph, ft.FT_RENDER_MODE_NORMAL);
-    if (error_code != ft.FT_Err_Ok) {
-        std.debug.print("Error({any}): unable to render glyph\n", .{error_code});
-        return error.FreeTypeFailedSetPixelSize;
-    }
+        // Load glyph
+        const glyph_index = ft.FT_Get_Char_Index(face, codepoint);
+        std.debug.print("glyph index = {any}\n", .{glyph_index});
 
-    const width = 1280;
-    const height = 720;
-
-    const allocator = init.arena.allocator();
-    const framebuffer = try allocator.alloc(Pixel, width * height);
-    defer allocator.free(framebuffer);
-
-    @memset(framebuffer, Pixel{ .r = 0, .g = 0, .b = 0, .a = 0 });
-
-    for (0..face.*.glyph.*.bitmap.rows) |y| {
-        for (0..face.*.glyph.*.bitmap.width) |x| {
-            framebuffer[((y + 100) * width) + (x + 100)] = Pixel{ .r = face.*.glyph.*.bitmap.buffer[(y * face.*.glyph.*.bitmap.width) + x], .g = 0, .b = 0, .a = 0 };
+        error_code = ft.FT_Load_Glyph(face, glyph_index, ft.FT_LOAD_DEFAULT);
+        if (error_code != ft.FT_Err_Ok) {
+            std.debug.print("Error({any}): unable to load glyph\n", .{error_code});
+            return error.FreeTypeFailedSetPixelSize;
         }
+
+        error_code = ft.FT_Render_Glyph(face.*.glyph, ft.FT_RENDER_MODE_NORMAL);
+        if (error_code != ft.FT_Err_Ok) {
+            std.debug.print("Error({any}): unable to render glyph\n", .{error_code});
+            return error.FreeTypeFailedSetPixelSize;
+        }
+
+        for (0..face.*.glyph.*.bitmap.rows) |y| {
+            for (0..face.*.glyph.*.bitmap.width) |x| {
+                framebuffer[((y + 100 - @as(usize, @intCast(face.*.glyph.*.bitmap_top))) * width) + (x + @as(usize, @intCast(pen_x)))] = Pixel{ .r = face.*.glyph.*.bitmap.buffer[(y * face.*.glyph.*.bitmap.width) + x], .g = 0, .b = 0, .a = 255 };
+            }
+        }
+
+        pen_x += face.*.glyph.*.advance.x >> 6;
     }
 
-    try write_ppm(std.mem.sliceAsBytes(framebuffer), width, height, init.io);
+    rl.initWindow(width, height, "Framebuffer");
+    defer rl.closeWindow();
+
+    rl.setTargetFPS(60);
+
+    const image = rl.Image{
+        .data = framebuffer.ptr,
+        .width = width,
+        .height = height,
+        .mipmaps = 1,
+        .format = rl.PixelFormat.uncompressed_r8g8b8a8,
+    };
+
+    const texture = try rl.loadTextureFromImage(image);
+    defer rl.unloadTexture(texture);
+
+    while (!rl.windowShouldClose()) {
+        // Upload framebuffer to GPU
+        rl.updateTexture(texture, framebuffer.ptr);
+
+        rl.beginDrawing();
+        defer rl.endDrawing();
+
+        rl.clearBackground(rl.Color.black);
+
+        rl.drawTexture(texture, 0, 0, rl.Color.white);
+    }
+
+    // try write_ppm(std.mem.sliceAsBytes(framebuffer), width, height, init.io);
 
     std.debug.print("end\n", .{});
 }

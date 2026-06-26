@@ -4,6 +4,7 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
+    // freetype
     const freetype_dep = b.dependency("freetype", .{
         .target = target,
         .optimize = optimize,
@@ -19,6 +20,14 @@ pub fn build(b: *std.Build) void {
 
     const ft_module = ft_translate.createModule();
 
+    // raylib
+    const raylib_dep = b.dependency("raylib_zig", .{
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const raylib_module = raylib_dep.module("raylib");
+
     const exe = b.addExecutable(.{
         .name = "text_rendering",
         .root_module = b.createModule(.{
@@ -27,11 +36,13 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
             .imports = &.{
                 .{ .name = "freetype", .module = ft_module },
+                .{ .name = "raylib", .module = raylib_module },
             },
         }),
     });
 
     exe.root_module.linkLibrary(freetype_dep.artifact("freetype"));
+    exe.root_module.linkLibrary(raylib_dep.artifact("raylib"));
 
     b.installArtifact(exe);
 
