@@ -1,0 +1,8 @@
+BasedOnStyle: WebKit
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+BreakBeforeBraces: Attach
+AlignAfterOpenBracket: BlockIndent
+PointerAlignment: Right
+BinPackArguments: false
