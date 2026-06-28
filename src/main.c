@@ -81,9 +81,45 @@ void draw_bitmap(
     }
 }
 
+void draw_glyph(
+    Pixel *framebuffer,
+    size_t framebuffer_width,
+    size_t framebuffer_height,
+    FT_Face face,
+    hb_codepoint_t glyph_index,
+    hb_position_t x,
+    hb_position_t y
+) {
+    FT_Error error;
+
+    error = FT_Load_Glyph(face, glyph_index, FT_LOAD_DEFAULT | FT_LOAD_NO_HINTING);
+    if (error) {
+        fprintf(stderr, "Error(%d): Failed to load glyph\n", error);
+        exit(1);
+    }
+
+    error = FT_Render_Glyph(face->glyph, FT_RENDER_MODE_NORMAL);
+    if (error) {
+        fprintf(stderr, "Error(%d): Failed to rneder glyph\n", error);
+        exit(1);
+    }
+
+    draw_bitmap(
+        framebuffer,
+        framebuffer_width,
+        framebuffer_height,
+        face->glyph->bitmap,
+        (x / 64.0) + face->glyph->bitmap_left,
+        (y / 64.0) - face->glyph->bitmap_top,
+        (Pixel) { .r = 255, .g = 255, .b = 255, .a = 255 }
+    );
+}
+
 int main() {
     size_t width = 1280;
     size_t height = 720;
+
+    const char *font_path = "../asset/Poppins-Regular.ttf";
 
     Pixel *framebuffer = (Pixel *)malloc(width * height * sizeof(Pixel));
     if (framebuffer == NULL) {
@@ -107,7 +143,7 @@ int main() {
     }
 
     FT_Face face;
-    error = FT_New_Face(library, "../asset/OpenSans-Regular.ttf", 0, &face);
+    error = FT_New_Face(library, font_path, 0, &face);
     if (error) {
         fprintf(stderr, "Error(%d): Failed to load font\n", error);
         return 1;
@@ -122,29 +158,48 @@ int main() {
         return 1;
     }
 
-    int pen_x = 100;
-    int pen_y = 100;
+    // const char *text = "Desh";
+    // const char *text = "नमस्ते, आप कैसे हैं";
+    const char *text = "चूंकि मानव अधिकारों के प्रति उपेक्षा";
 
-    // TODO: add support to iterate over utf-8 strings and get codepoints.
-    const char *text = "Desh";
-    for (size_t i = 0; i < strlen(text); ++i) {
-        error = FT_Load_Char(face, text[i], FT_LOAD_RENDER);
-        if (error) {
-            fprintf(stderr, "Error(%d): Failed to load character\n", error);
-            return 1;
-        }
+    hb_buffer_t *buf = hb_buffer_create();
+    if (!hb_buffer_allocation_successful(buf)) {
+        fprintf(stderr, "Error: Failed to allocate buffer for text\n");
+        return 1;
+    }
 
-        draw_bitmap(
+    hb_buffer_add_utf8(buf, text, -1, 0, -1);
+    hb_buffer_guess_segment_properties(buf);
+    // hb_buffer_set_direction(buf, HB_DIRECTION_LTR);
+    // hb_buffer_set_script(buf, HB_SCRIPT_DEVANAGARI);
+    // hb_buffer_set_language(buf, hb_language_from_string("hi", -1));
+
+    // TODO: should I use freetype face or load our own with harfbuzz?
+    hb_font_t *font = hb_ft_font_create_referenced(face);
+
+    hb_shape(font, buf, NULL, 0);
+
+    unsigned int glyph_count;
+    hb_glyph_info_t *glyph_info = hb_buffer_get_glyph_infos(buf, &glyph_count);
+    hb_glyph_position_t *glyph_pos = hb_buffer_get_glyph_positions(buf, &glyph_count);
+
+    // the pen position in 26.6 cartesian space coordinates
+    hb_position_t cursor_x = 100 << 6;
+    hb_position_t cursor_y = 100 << 6;
+    for (unsigned int i = 0; i < glyph_count; i++) {
+        hb_codepoint_t glyph_id = glyph_info[i].codepoint;
+        draw_glyph(
             framebuffer,
             width,
             height,
-            face->glyph->bitmap,
-            pen_x + face->glyph->bitmap_left,
-            pen_y - face->glyph->bitmap_top,
-            (Pixel) { .r = 255, .g = 0, .b = 0, .a = 255 }
+            face,
+            glyph_id,
+            cursor_x + glyph_pos[i].x_offset,
+            cursor_y + glyph_pos[i].y_offset
         );
 
-        pen_x += face->glyph->advance.x >> 6;
+        cursor_x += glyph_pos[i].x_advance;
+        cursor_y += glyph_pos[i].y_advance;
     }
 
     InitWindow(width, height, "Framebuffer");
@@ -176,7 +231,13 @@ int main() {
     // write_ppm(framebuffer, width, height);
 
     // free everything
+    hb_buffer_destroy(buf);
+    hb_font_destroy(font);
+
     FT_Done_Face(face);
     FT_Done_FreeType(library);
+
     free(framebuffer);
+
+    return 0;
 }
