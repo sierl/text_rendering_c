@@ -283,7 +283,8 @@ int main() {
     // const char *text = "Desh";
     // const char *text = "नमस्ते, आप कैसे हैं";
     // const char *text = "चूंकि मानव अधिकारों के प्रति उपेक्षा";
-    const char *text = "चूंकि मानव अधिकारों के प्रति उपेक्षा और घृणा के फलस्वरूप ही ऐसे बर्बर कार्य हुए जिनसे मनुष्य";
+    // const char *text = "चूंकि मानव अधिकारों के प्रति उपेक्षा और घृणा के फलस्वरूप ही ऐसे बर्बर कार्य हुए जिनसे मनुष्य";
+    const char *text = "किसी व्यक्ति की एकान्तता, परिवार, घर या पत्रव्यवहार के प्रति कोई मनमाना हस्तक्षेप न किया जाएगा, न किसी के सम्मान और ख्याति पर कोई आक्षेप हो सकेगा। ऐसे हस्तक्षेप या आधेपों के विरुद्ध प्रत्येक को क़ानूनी रक्षा का अधिकार प्राप्त है। रत्येक व्यक्ति को विचार, अन्तरात्मा और धर्म की आज़ादी का अधिकार है। इस अधिकार के अन्तर्गत अपना धर्म या विश्वास बदलने और अकेले या दूसरों के साथ मिलकर तथा सार्वजनिक रूप में अथवा निजी तोर पर अपने धर्म या विश्वास को शिक्षा, क्रिया, उपासना, तथा व्यवहार के द्वारा प्रकट करने की स्वतन्त्रता है।";
     hb_font_t *font = hb_ft_font_create_referenced(face);
 
     // hb_buffer_t *buf = hb_buffer_create();
@@ -363,7 +364,7 @@ int main() {
 
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(width, height, "Framebuffer");
-    SetTargetFPS(60);
+    // SetTargetFPS(60);
 
     Image image = {
         .data = fb.pixels,
@@ -419,6 +420,7 @@ int main() {
 
         ClearBackground(BLACK);
         DrawTexture(texture, 0, 0, WHITE);
+        DrawFPS(GetScreenWidth() - 80, GetScreenHeight() - 20);
 
         EndDrawing();
     }
