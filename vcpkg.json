@@ -1,0 +1,13 @@
+{
+  "dependencies": [
+    "freetype",
+    {
+      "name": "harfbuzz",
+      "features": [
+        "freetype",
+        "icu"
+      ]
+    },
+    "icu"
+  ]
+}
